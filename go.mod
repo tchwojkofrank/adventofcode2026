@@ -1,3 +1,3 @@
-module chwojkofrank.com/aoc2023
+module chwojkofrank.com/aoc2026
 
-go 1.21
+go 1.27

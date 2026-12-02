@@ -1,0 +1,23 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug current day",
+            "type": "go",
+            "request": "launch",
+            "mode": "debug",
+            "program": "${fileDirname}",
+            "cwd": "${fileDirname}",
+            "args": ["${input:inputFile}"]
+        }
+    ],
+    "inputs": [
+        {
+            "id": "inputFile",
+            "type": "pickString",
+            "description": "Input file",
+            "options": ["test", "test2", "input"],
+            "default": "test"
+        }
+    ]
+}
