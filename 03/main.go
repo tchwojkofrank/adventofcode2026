@@ -109,6 +109,30 @@ func run(input string) string {
 	return fmt.Sprintf("%d", squareCount)
 }
 
+func (tm TreeMap) squaresFrom2(point Point) int {
+	count := 0
+	for p2 := range tm.m {
+		dx := p2.x - point.x
+		dy := p2.y - point.y
+		if dx > 0 && dy >= 0 {
+			// Check if the other two points exist
+			p3 := Point{p2.x - dy, p2.y + dx}
+			p4 := Point{p3.x - dx, p3.y - dy}
+			if _, ok := tm.m[p3]; ok {
+				if _, ok := tm.m[p4]; ok {
+					count++
+				}
+			}
+		}
+	}
+	return count
+}
+
 func run2(input string) string {
-	return ""
+	treeMap := makeTreeMap(strings.Split(input, "\n"))
+	squareCount := 0
+	for point := range treeMap.m {
+		squareCount += treeMap.squaresFrom2(point)
+	}
+	return fmt.Sprintf("%d", squareCount)
 }
