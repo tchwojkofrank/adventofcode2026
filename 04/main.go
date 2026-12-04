@@ -82,5 +82,12 @@ func run(input string) string {
 }
 
 func run2(input string) string {
-	return ""
+	line := strings.ReplaceAll(input, "\n", "")
+	for length := 1; length <= len(line); length++ {
+		compiled, err := compileCode([]rune(line), length)
+		if err == nil {
+			return fmt.Sprintf("%d", compiled)
+		}
+	}
+	return "No valid compilation found"
 }
