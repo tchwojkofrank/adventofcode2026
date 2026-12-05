@@ -40,9 +40,12 @@ func main() {
 	fmt.Printf("Running time: %v\n", end.Sub(start))
 }
 
-func appendDigit(digits string, digit string) string {
+func appendDigit(digits string, digit string, b bool) string {
 	if len(digits) == 0 || value(digits) == 0 {
 		return digit
+	}
+	if b && len(digits+digit) > 4 {
+		return digits
 	}
 	return digits + digit
 }
@@ -58,16 +61,19 @@ func value(digits string) int {
 	return v
 }
 
-func multiplyDigit(digits string, digit string) string {
+func multiplyDigit(digits string, digit string, b bool) string {
 	if len(digits) == 0 {
 		return "0"
 	}
 	v := value(digits)
 	m := value(digit)
+	if b && v*m > 9999 {
+		return digits
+	}
 	return strconv.Itoa(v * m)
 }
 
-func divideDigit(digits string, digit string) string {
+func divideDigit(digits string, digit string, _ bool) string {
 	if len(digits) == 0 {
 		return "0"
 	}
@@ -79,13 +85,13 @@ func divideDigit(digits string, digit string) string {
 	return strconv.Itoa(v / d)
 }
 
-func replaceDigit(digits string, ft string) string {
+func replaceDigit(digits string, ft string, _ bool) string {
 	f := string(ft[0])
 	t := string(ft[1])
 	return strings.ReplaceAll(digits, f, t)
 }
 
-func oct(digits string, _ string) string {
+func oct(digits string, _ string, b bool) string {
 	octalString := ""
 	v := value(digits)
 	for v > 0 {
@@ -95,10 +101,13 @@ func oct(digits string, _ string) string {
 	if len(octalString) == 0 {
 		return "0"
 	}
+	if b && len(octalString) > 4 {
+		return digits
+	}
 	return octalString
 }
 
-func bksp(digits string, _ string) string {
+func bksp(digits string, _ string, _ bool) string {
 	if len(digits) == 0 {
 		return "0"
 	}
@@ -106,7 +115,7 @@ func bksp(digits string, _ string) string {
 }
 
 type Button struct {
-	op    func(string, string) string
+	op    func(string, string, bool) string
 	value string
 }
 
@@ -138,13 +147,13 @@ func run(input string) string {
 	values[0] = struct{}{}
 	for _, b := range buttons {
 		result := "0"
-		result = b.op(result, b.value)
+		result = b.op(result, b.value, false)
 		values[value(result)] = struct{}{}
 		for _, b2 := range buttons {
-			result2 := b2.op(result, b2.value)
+			result2 := b2.op(result, b2.value, false)
 			values[value(result2)] = struct{}{}
 			for _, b3 := range buttons {
-				result3 := b3.op(result2, b3.value)
+				result3 := b3.op(result2, b3.value, false)
 				values[value(result3)] = struct{}{}
 			}
 		}
@@ -156,6 +165,32 @@ func run(input string) string {
 	return strconv.Itoa(total)
 }
 
+func getAllValues(buttons []Button, result string, values map[int]struct{}) map[int]struct{} {
+	for _, b := range buttons {
+		result2 := b.op(result, b.value, true)
+		if _, ok := values[value(result2)]; ok {
+			continue
+		}
+		values[value(result2)] = struct{}{}
+		values = getAllValues(buttons, result2, values)
+	}
+	return values
+}
+
 func run2(input string) string {
-	return ""
+	buttonStrings := strings.Split(input, " ")
+	var buttons []Button
+
+	for _, s := range buttonStrings {
+		buttons = append(buttons, makeButton(s[1:len(s)-1]))
+	}
+	values := map[int]struct{}{}
+	values[0] = struct{}{}
+	values = getAllValues(buttons, "0", values)
+
+	total := 0
+	for v := range values {
+		total += v
+	}
+	return strconv.Itoa(total)
 }
