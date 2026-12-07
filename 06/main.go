@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"maps"
+	"math"
 	"os"
 	"strings"
 	"time"
@@ -77,6 +78,19 @@ func getCornersAndEdges(connectionCounts map[string]int) map[string]struct{} {
 	return cornersAndEdges
 }
 
+func getCorner(connectionCounts map[string]int) string {
+	for node, count := range connectionCounts {
+		if count < 3 {
+			return node
+		}
+	}
+	return ""
+}
+
+func edgeCount(n string, connections map[string][]string) int {
+	return len(connections[n])
+}
+
 func getNextNodes(current map[string]struct{}, visited map[string]struct{}, connections map[string][]string) map[string]struct{} {
 	next := make(map[string]struct{})
 	for c, _ := range current {
@@ -91,6 +105,8 @@ func getNextNodes(current map[string]struct{}, visited map[string]struct{}, conn
 	return next
 }
 
+var Center string
+
 func run(input string) string {
 	lines := strings.Split(input, "\n")
 	connections, connectionCounts := mapConnections(lines)
@@ -101,11 +117,221 @@ func run(input string) string {
 		current = next
 	}
 	for n, _ := range current {
+		Center = n
 		return n
 	}
 	return "No center found"
 }
 
+type Point struct {
+	x, y int
+}
+
+func countUnvisitedNeighbors(n string, connections map[string][]string, visited map[string]struct{}) int {
+	neighbors := connections[n]
+	count := 0
+	for _, neighbor := range neighbors {
+		if _, ok := visited[neighbor]; !ok {
+			count++
+		}
+	}
+	return count
+}
+
+func I(p Point) Point {
+	return p
+}
+
+func R(p Point) Point {
+	return Point{-p.y, p.x}
+}
+
+func R2(p Point) Point {
+	return R(R(p))
+}
+
+func R3(p Point) Point {
+	return R(R(R(p)))
+}
+
+func V(p Point) Point {
+	return Point{p.x, -p.y}
+}
+
+func VR(p Point) Point {
+	return V(R(p))
+}
+
+func VR2(p Point) Point {
+	return V(R2(p))
+}
+
+func VR3(p Point) Point {
+	return V(R3(p))
+}
+
+type Transform func(Point) Point
+
+var transforms = []Transform{I, R, R2, R3, V, VR, VR2, VR3}
+
 func run2(input string) string {
-	return ""
+	lines := strings.Split(input, "\n")
+	connections, connectionCounts := mapConnections(lines)
+	total := len(connections)
+	width := int(math.Sqrt(float64(total)))
+	coords := make([][]string, width)
+	for y := range coords {
+		coords[y] = make([]string, width)
+	}
+	lookup := make(map[string]Point)
+
+	// pick a corner
+	corner := getCorner(connectionCounts)
+	visited := make(map[string]struct{})
+	coords[0][0] = corner
+	lookup[corner] = Point{0, 0}
+	visited[corner] = struct{}{}
+	// pick a neighbor and call it "left"
+	current := corner
+	downDone := false
+	p := Point{1, 0}
+	for !downDone && p.y < width {
+		p.x = 1
+		leftDone := false
+		startRow := current
+		for !leftDone && p.x < width {
+			// move left, find the first neighbor that has two unvisited neighbors
+			// if it's not the first row, make sure that there is a neighbor above
+			found := false
+			neighbors := connections[current]
+			var leftN string
+			for i := 0; i < len(neighbors) && !found; i++ {
+				n := neighbors[i]
+				if _, ok := visited[n]; ok {
+					continue
+				}
+				if countUnvisitedNeighbors(n, connections, visited) <= 2 {
+					if p.y > 0 {
+						// make sure the canddiate has a neighbor above it
+						nneighbors := connections[n]
+						isNextRow := false
+						for _, nn := range nneighbors {
+							c, ok := lookup[nn]
+							if ok && c.y == p.y-1 {
+								isNextRow = true
+								break
+							}
+						}
+						if isNextRow {
+							leftN = n
+							found = true
+						}
+					} else {
+						leftN = n
+						found = true
+					}
+				}
+			}
+			if found {
+				coords[p.y][p.x] = leftN
+				lookup[leftN] = p
+				visited[leftN] = struct{}{}
+				current = leftN
+				p.x += 1
+			} else {
+				leftDone = true
+			}
+		}
+		// move left is done, now move down
+		// go back to the start of the row, and find the unvisited neighbor
+		found := false
+		p.x = 0
+		p.y += 1
+		if p.y < width {
+			neighbors := connections[startRow]
+			for i := 0; !found && i < len(neighbors); i++ {
+				if _, ok := visited[neighbors[i]]; ok {
+					continue
+				}
+				if countUnvisitedNeighbors(neighbors[i], connections, visited) < 2 {
+					found = true
+				}
+				current = neighbors[i]
+				visited[current] = struct{}{}
+				coords[p.y][p.x] = current
+				lookup[current] = p
+			}
+		} else {
+			downDone = true
+		}
+	}
+
+	q1 := Point{47, 30}
+	q2 := Point{29, 59}
+	q3 := Point{56, 35}
+
+	p1 := lookup["1"]
+	p2 := lookup["2"]
+	p3 := lookup["3"]
+	p2026 := lookup["2026"]
+
+	// test info
+	if strings.HasPrefix(os.Args[1], "test") {
+		q1 = Point{11, 20}
+		q2 = Point{10, 22}
+		q3 = Point{12, 20}
+		p2026 = lookup["7"]
+	}
+
+	// transforms
+	// I, +90, +180, +270, with or without a flip
+	// find the differences between pairs of points
+	p21 := Point{p2.x - p1.x, p2.y - p1.y}
+	q21 := Point{q2.x - q1.x, q2.y - q1.y}
+
+	p32 := Point{p3.x - p2.x, p3.y - p2.y}
+	q32 := Point{q3.x - q2.x, q3.y - q2.y}
+
+	p13 := Point{p1.x - p3.x, p1.y - p3.y}
+	q13 := Point{q1.x - q3.x, q1.y - q3.y}
+
+	tr := Transform(I)
+	for _, t := range transforms {
+		if t(p21) == q21 && t(p32) == q32 && t(p13) == q13 {
+			tr = t
+			break
+		}
+	}
+
+	off1 := Point{q1.x - tr(p1).x, q1.y - tr(p1).y}
+	off2 := Point{q2.x - tr(p2).x, q2.y - tr(p2).y}
+	off3 := Point{q3.x - tr(p3).x, q3.y - tr(p3).y}
+
+	offset := off1
+	if offset.x == 0 {
+		offset.x = off2.x
+		if offset.x == 0 {
+			offset.x = off3.x
+		}
+	}
+	if offset.y == 0 {
+		offset.y = off2.y
+		if offset.y == 0 {
+			offset.y = off3.y
+		}
+	}
+
+	result := tr(p2026)
+	result.x += offset.x
+	result.y += offset.y
+
+	center := lookup[Center]
+	fmt.Printf("Center %v at %d\n", Center, center)
+
+	centerTr := tr(center)
+	centerTr.x += offset.x
+	centerTr.y += offset.y
+	fmt.Printf("Center transformed %v at %d\n", Center, centerTr)
+
+	return fmt.Sprintf("%d,%d", result.x, result.y)
 }
