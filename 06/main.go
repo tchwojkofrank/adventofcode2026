@@ -191,20 +191,20 @@ func run2(input string) string {
 	coords[0][0] = corner
 	lookup[corner] = Point{0, 0}
 	visited[corner] = struct{}{}
-	// pick a neighbor and call it "left"
+	// pick a neighbor and call it "right"
 	current := corner
 	downDone := false
 	p := Point{1, 0}
 	for !downDone && p.y < width {
 		p.x = 1
-		leftDone := false
+		rightDone := false
 		startRow := current
-		for !leftDone && p.x < width {
-			// move left, find the first neighbor that has two unvisited neighbors
+		for !rightDone && p.x < width {
+			// move right, find the first neighbor that has two unvisited neighbors
 			// if it's not the first row, make sure that there is a neighbor above
 			found := false
 			neighbors := connections[current]
-			var leftN string
+			var rightN string
 			for i := 0; i < len(neighbors) && !found; i++ {
 				n := neighbors[i]
 				if _, ok := visited[n]; ok {
@@ -223,26 +223,26 @@ func run2(input string) string {
 							}
 						}
 						if isNextRow {
-							leftN = n
+							rightN = n
 							found = true
 						}
 					} else {
-						leftN = n
+						rightN = n
 						found = true
 					}
 				}
 			}
 			if found {
-				coords[p.y][p.x] = leftN
-				lookup[leftN] = p
-				visited[leftN] = struct{}{}
-				current = leftN
+				coords[p.y][p.x] = rightN
+				lookup[rightN] = p
+				visited[rightN] = struct{}{}
+				current = rightN
 				p.x += 1
 			} else {
-				leftDone = true
+				rightDone = true
 			}
 		}
-		// move left is done, now move down
+		// move right is done, now move down
 		// go back to the start of the row, and find the unvisited neighbor
 		found := false
 		p.x = 0
