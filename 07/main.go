@@ -146,7 +146,6 @@ func applyInstruction(inst Instruction) error {
 	switch inst.operation {
 	case opAt:
 		places[inst.name] = inst.value
-		fmt.Printf("%v at %v\n", inst.name, places[inst.name])
 	case opBetween:
 		pA, ok := places[inst.relA]
 		if !ok {
@@ -157,26 +156,21 @@ func applyInstruction(inst Instruction) error {
 			return fmt.Errorf("%d not defined yet", inst.relB)
 		}
 		places[inst.name] = Point{(pA.x + pB.x) / 2, (pA.y + pB.y) / 2}
-		fmt.Printf("%v at %v\n", inst.name, places[inst.name])
 	case opInvBetween:
 		// relA is between name(unknown) and relB
 		pA, ok := places[inst.relA]
 		if !ok {
-			return fmt.Errorf("%s not defined yet", inst.relA)
 		}
 		pB, ok := places[inst.relB]
 		if !ok {
-			return fmt.Errorf("%d not defined yet", inst.relB)
 		}
 		places[inst.name] = Point{2*pA.x - pB.x, 2*pA.y - pB.y}
-		fmt.Printf("%v at %v\n", inst.name, places[inst.name])
 	case opRelative:
 		pA, ok := places[inst.relA]
 		if !ok {
 			return fmt.Errorf("%d not defined yet", inst.relA)
 		}
 		places[inst.name] = pA.add(inst.value)
-		fmt.Printf("%v at %v\n", inst.name, places[inst.name])
 	}
 
 	return nil
@@ -206,6 +200,8 @@ func run(input string) string {
 var variables = make([]string, 0)
 var variableIndices = make(map[string]int)
 var variableValues = make(map[string]Point)
+var newVariableIndices = make(map[string]int)
+var newVariableValues = make(map[string]Point)
 
 func addVariable(name string) {
 	if _, ok := variableIndices[name]; !ok {
@@ -370,17 +366,23 @@ func solveRow(matrix [][]float64, row int) {
 		matrix[r][l-1] -= m * y
 		matrix[r][c] = 0.0
 	}
-	variableValues[variables[c]] = Point{int(matrix[row][l-2]), int(matrix[row][l-1])}
+	if c < len(variables) {
+		variableValues[variables[c]] = Point{int(matrix[row][l-2]), int(matrix[row][l-1])}
+	}
 }
 
 func solve(matrix [][]float64) {
+	// printWholeMatrix(matrix)
 	for c := 0; c < len(matrix[0])-2; c++ {
 		sortMatrix(matrix, 0)
 		reduceMatrix(matrix, c)
+		// printWholeMatrix(matrix)
 	}
+	// printWholeMatrix(matrix)
 	for r := len(matrix) - 1; r >= 0; r-- {
 		normalizeRow(matrix, r)
 		solveRow(matrix, r)
+		// printWholeMatrix(matrix)
 	}
 }
 
@@ -390,11 +392,81 @@ func getAllVariables(lines []string) {
 	}
 }
 
+func printMatrix(matrix [][]float64) {
+	for _, row := range matrix {
+		for x, v := range row {
+			if x < len(row)-2 {
+				if v != 0 {
+					fmt.Printf("%v %v\t", v, variables[x])
+				}
+			} else {
+				if x == len(row)-2 {
+					fmt.Print(" =\t(")
+				}
+				fmt.Printf("\t%v", v)
+				if x == len(row)-1 {
+					fmt.Print("\t)\n")
+				}
+			}
+		}
+	}
+	fmt.Print("\n\n\n")
+}
+
+func printWholeMatrix(matrix [][]float64) {
+	for _, row := range matrix {
+		for x, v := range row {
+			if x == len(row)-2 {
+				fmt.Print(" | ")
+			}
+			fmt.Printf("%3d ", int(v))
+		}
+		fmt.Print("\n")
+	}
+	fmt.Print("\n")
+}
+
+func resolve(matrix [][]float64) [][]float64 {
+	newMatrix := make([][]float64, 0)
+	// remove all rows that have independent columns
+	columnValueCounts := make([]int, len(matrix[0])-2)
+	for y, row := range matrix {
+		foundValues := 0
+		for x := 0; x < len(row)-2 && foundValues < 2; x++ {
+			if matrix[y][x] != 0 {
+				foundValues++
+				columnValueCounts[x]++
+			}
+		}
+		if foundValues >= 2 {
+			newMatrix = append(newMatrix, row)
+		}
+	}
+	// delete done columns from all the rows
+	for y, r := range newMatrix {
+		newRow := make([]float64, 0)
+		for x, v := range r {
+			if x < len(r)-2 {
+				if columnValueCounts[x] > 0 {
+					newVariableIndices[variables[x]] = len(newRow)
+					newRow = append(newRow, v)
+				}
+			} else {
+				newRow = append(newRow, v)
+			}
+		}
+		newMatrix[y] = newRow
+	}
+	return newMatrix
+}
+
 func run2(input string) string {
 	lines := strings.Split(input, "\n")
 	getAllVariables(lines)
 	matrix := makeMatrix(lines)
 	solve(matrix)
+	newMatrix := resolve(matrix)
+	printMatrix(newMatrix)
 	col := variableIndices["X"]
 	xRow := 0
 	for ; xRow < len(matrix); xRow++ {
